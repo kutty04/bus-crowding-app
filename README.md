@@ -2,57 +2,46 @@
 
 # Chennai Bus Crowding
 
-### Community-powered live bus crowding reports for Chennai
-
-A responsive React interface backed by Express and PostgreSQL for reporting and viewing bus crowding, route stops, bus direction, and AC/non-AC status.
-
-[![React](https://img.shields.io/badge/Frontend-React-61DAFB?logo=react&logoColor=white)](https://react.dev)
-[![Express](https://img.shields.io/badge/Backend-Express-000000?logo=express&logoColor=white)](https://expressjs.com)
-[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://postgresql.org)
-[![Status](https://img.shields.io/badge/Status-WIP-orange)](#status)
+Community-powered live bus crowding reports for Chennai
 
 </div>
 
 ## Overview
 
-Chennai Bus Crowding helps commuters share and review current crowding conditions on selected Chennai bus routes. Reports are grouped by morning and evening periods and can include:
+Chennai Bus Crowding is a responsive web application for sharing and viewing recent crowding reports on Chennai bus routes. Users can:
 
-- bus route and direction
-- boarding stop
-- crowding level
-- AC or non-AC bus type
-- optional reporter name
-- helpful votes
-- recent timestamp
+- Browse a live report feed
+- View reports by route, direction, and time period
+- Submit crowding reports at 20%, 50%, or 90%
+- Report that a bus has just left a boarding stop
+- Mark reports as AC or non-AC
+- Add an optional reporter name
+- Mark a report as helpful
+- Open a demo admin panel through `?admin=true`
 
-The project is designed for quick mobile use and provides a global live feed plus route-specific reports.
+The application is built with React and Vite, with an Express API and PostgreSQL database.
 
-## Features
+## Tech Stack
 
-- More than 30 route keys and route-family selectors
-- Forward and return direction support
-- Stops included for supported routes
-- Three crowding levels: 20%, 50%, and 90%
-- AC/non-AC selection
-- Optional bus-just-left report mode
-- Morning/evening report filtering
-- Ten-second live refresh countdown
-- Helpful-vote interaction
-- Stale-report warning
-- Admin report table behind a demo password query parameter
-- Express/PostgreSQL backend
-- Automatic deletion of reports older than one hour
+- Frontend: React 19, Vite 8
+- Styling: CSS and Tailwind CSS
+- Backend: Node.js, Express 5
+- Database: PostgreSQL
+- HTTP/database packages: CORS, dotenv, `pg`
+- Backend development: Nodemon
 
 ## Repository Structure
 
 ```text
 bus-crowding-app/
 ├── frontend/
+│   ├── public/
 │   ├── src/
 │   │   ├── App.jsx
 │   │   ├── App.css
+│   │   ├── index.css
 │   │   └── main.jsx
-│   ├── public/
+│   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
 ├── backend/
@@ -60,37 +49,58 @@ bus-crowding-app/
 │   ├── package.json
 │   └── package-lock.json
 ├── post.sql
-└── .env / local files
+└── README.md
 ```
 
-## Backend API
+## Features
+
+- Route-family and individual-route selection
+- Forward and return directions
+- Boarding-stop selection
+- Crowding levels of 20%, 50%, and 90%
+- AC/non-AC selection
+- Optional reporter names
+- Helpful-report voting stored as `helpful_count`
+- Live feed with automatic 10-second refresh
+- Morning/evening report filtering
+- Stale-report warning for reports older than 15 minutes
+- Automatic deletion of reports older than one hour
+- Demo admin table showing reports from the last 24 hours
+- A large route and stop dataset in the React frontend
+
+## API Routes
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/` | Basic backend status |
-| `GET` | `/ping` | Uptime ping |
+| `GET` | `/` | Basic backend status response |
+| `GET` | `/ping` | Uptime/alive check |
 | `GET` | `/api/health` | JSON health response |
 | `POST` | `/api/reports` | Submit a crowding or just-left report |
-| `GET` | `/api/reports/:busRoute` | Fetch recent reports for a route |
+| `GET` | `/api/reports/:busRoute` | Get the 10 most recent reports for a route from the last 30 minutes |
 | `POST` | `/api/reports/:id/helpful` | Increment a report's helpful count |
-| `GET` | `/api/admin/reports` | Fetch recent reports for the demo admin panel |
+| `GET` | `/api/admin/reports` | Get up to 200 reports from the last 24 hours |
 
-## Database Setup
+## Database Schema
 
-The repository includes `post.sql` with an initial `crowding_reports` table.
+Create the database table before starting the backend:
 
 ```sql
 CREATE TABLE crowding_reports (
-    id SERIAL PRIMARY KEY,
-    bus_route VARCHAR(50) NOT NULL,
-    crowding_level INTEGER NOT NULL,
-    latitude DECIMAL(10, 8),
-    longitude DECIMAL(11, 8),
-    timestamp TIMESTAMP DEFAULT NOW()
+  id SERIAL PRIMARY KEY,
+  bus_route VARCHAR(50) NOT NULL,
+  crowding_level INTEGER NOT NULL,
+  latitude DECIMAL(10, 8),
+  longitude DECIMAL(11, 8),
+  timestamp TIMESTAMP DEFAULT NOW(),
+  boarding_stop VARCHAR(255),
+  just_left BOOLEAN DEFAULT FALSE,
+  reporter_name VARCHAR(50),
+  is_ac BOOLEAN DEFAULT FALSE,
+  helpful_count INTEGER DEFAULT 0
 );
 ```
 
-> The current backend inserts additional columns such as `boarding_stop`, `just_left`, `reporter_name`, `is_ac`, and `helpful_count`. Create or migrate the table to match `backend/server.js` before running the app.
+The repository's `post.sql` currently contains the initial/basic four-column table. The backend `INSERT` uses additional columns, so the migration above should be used or an equivalent migration should be applied to keep the schema compatible.
 
 ## Local Setup
 
@@ -100,7 +110,11 @@ CREATE TABLE crowding_reports (
 - npm
 - PostgreSQL
 
-### 1. Configure the backend
+### 1. Configure PostgreSQL
+
+Create a PostgreSQL database and apply the schema shown above.
+
+### 2. Start the backend
 
 ```bash
 cd backend
@@ -110,21 +124,29 @@ npm install
 Create `backend/.env`:
 
 ```env
-DATABASE_URL=postgresql://user:password@host:5432/database
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
 PORT=5000
 ```
 
-Start the API:
+Do not commit real database credentials or `.env` files.
+
+Start the server:
 
 ```bash
 npm run dev
 ```
 
-The backend listens on `http://localhost:5000` by default.
+Or run it without Nodemon:
 
-### 2. Start the frontend
+```bash
+npm start
+```
 
-In another terminal:
+The API listens on `http://localhost:5000` by default.
+
+### 3. Start the frontend
+
+Open another terminal:
 
 ```bash
 cd frontend
@@ -132,44 +154,53 @@ npm install
 npm run dev
 ```
 
-Vite normally starts at `http://localhost:5173`.
+Vite normally starts the frontend at `http://localhost:5173`.
 
-You can configure the frontend API URL:
+To point the frontend at a different backend, create `frontend/.env.local`:
 
 ```env
 VITE_API_URL=http://localhost:5000
 ```
 
-### 3. Database migration
+The frontend defaults to `http://localhost:5000` when `VITE_API_URL` is not set.
 
-Apply `post.sql`, then ensure the following fields are available to the backend:
+### 4. Build the frontend
 
-- `boarding_stop`
-- `just_left`
-- `reporter_name`
-- `is_ac`
-- `helpful_count`
+```bash
+cd frontend
+npm run build
+npm run preview
+```
 
-## Status
+## Admin Demo
 
-This project is **work in progress**. The frontend contains a large route registry and live-reporting interface, while the backend provides report storage and retrieval.
+Open:
 
-Before deployment, review:
+```text
+http://localhost:5173/?admin=true
+```
 
-- the hardcoded demo admin password
-- database schema migrations
-- secrets in `backend/.env`
-- CORS and production API configuration
-- stale data and duplicate helpful-vote behavior
-- committed dependencies and generated folders
+The current admin panel is protected only by a password embedded in the frontend. It is a demo interface, not production authentication. Replace this approach with server-side authentication and authorization before any public deployment.
 
 ## Security Notes
 
-- Do not expose real database credentials or service secrets in GitHub.
-- The current `?admin=true` password flow is a demo, not secure authentication.
-- Add real server-side authorization before public deployment.
-- Restrict CORS origins in production.
+- Never commit database credentials or secrets.
+- Remove or replace hardcoded demo credentials.
+- Add server-side authorization to all admin endpoints.
+- Validate and sanitize incoming route, stop, name, and crowding data.
+- Restrict CORS to trusted origins in production.
+- Use HTTPS and secure environment variables when deploying.
+- Review duplicate-report and repeat-vote behavior before public use.
+
+## Limitations
+
+- Data is community-submitted and may be stale or inaccurate.
+- The current app is a work in progress.
+- The route and stop information is stored in frontend code.
+- The backend cleanup interval deletes reports older than one hour every 30 minutes.
+- The route feed displays reports from the last 30 minutes.
+- Admin access in the current implementation is a frontend demo and is not secure.
 
 ## License
 
-No license is currently declared.
+No license is currently specified in this repository.
